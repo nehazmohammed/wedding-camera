@@ -50,6 +50,7 @@ async function supabaseApi() {
   const bucket = sb.storage.from('photos');
   const must = ({ data, error }) => { if (error) throw error; return data; };
   let email = null;
+  let uid = null;
 
   async function checkAdmin() {
     const ok = must(await sb.rpc('is_admin'));
@@ -61,13 +62,13 @@ async function supabaseApi() {
     async restore() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session || session.user.is_anonymous) return false;
-      email = session.user.email;
+      email = session.user.email; uid = session.user.id;
       try { await checkAdmin(); return true; } catch { return false; }
     },
     async signIn(e, p) {
-      must(await sb.auth.signInWithPassword({ email: e, password: p }));
+      const { user } = must(await sb.auth.signInWithPassword({ email: e, password: p }));
       await checkAdmin();
-      email = e;
+      email = e; uid = user.id;
     },
     async signOut() { await sb.auth.signOut(); },
     async events() { return must(await sb.from('events').select('*').order('sort')); },
@@ -94,6 +95,25 @@ async function supabaseApi() {
         .update({ status: 'approved', reviewed_by: email, reviewed_at: new Date().toISOString() })
         .eq('event_id', eventId).eq('status', 'pending').select('id'));
       return rows.length;
+    },
+    async upload({ eventId, name, full, thumb }) {
+      const id = crypto.randomUUID();
+      const base = `${eventId}/${uid}/${id}`;
+      const row = {
+        id, event_id: eventId, uploader_id: uid, uploader_name: name,
+        path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, width: full.w, height: full.h,
+        status: 'approved', reviewed_by: email, reviewed_at: new Date().toISOString(),
+      };
+      must(await sb.from('photos').insert(row));
+      try {
+        must(await bucket.upload(row.thumb_path, thumb.blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+        must(await bucket.upload(row.path, full.blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+      } catch (err) {
+        await bucket.remove([row.path, row.thumb_path]).catch(() => {});
+        await sb.from('photos').delete().eq('id', id);
+        throw err;
+      }
+      return row;
     },
     async remove(photo) {
       await bucket.remove([photo.path, photo.thumb_path]);
@@ -173,6 +193,13 @@ function demoApi() {
       await wait(300); let n = 0;
       photos.forEach(p => { if (p.event_id === eventId && p.status === 'pending') { p.status = 'approved'; n++; } });
       return n;
+    },
+    async upload({ eventId, name, full, thumb }) {
+      await wait(400);
+      const id = `u${Date.now()}${Math.random().toString(16).slice(2, 6)}`;
+      const p = { id, event_id: eventId, uploader_name: name, path: `${eventId}/admin/${id}.jpg`, thumb_path: `${eventId}/admin/${id}_t.jpg`, status: 'approved', created_at: new Date().toISOString() };
+      blobs.set(p.path, full.blob); blobs.set(p.thumb_path, thumb.blob); photos.push(p);
+      return { ...p };
     },
     async remove(photo) { await wait(200); const i = photos.findIndex(p => p.id === photo.id); if (i >= 0) photos.splice(i, 1); },
     async urls(paths) { return new Map(paths.filter(p => blobs.has(p)).map(p => [p, URL.createObjectURL(blobs.get(p))])); },
@@ -553,6 +580,127 @@ async function downloadZip() {
     console.error(err); status.textContent = ''; toast("Couldn't make the zip. Check your connection and try again.");
   } finally { btn.disabled = false; }
 }
+
+/* =====================================================================
+   Add photos (from Nehaz & Ashna, approved straight away)
+   ===================================================================== */
+async function decode(blob) {
+  if ('createImageBitmap' in window) {
+    try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { /* fall through */ }
+  }
+  const url = URL.createObjectURL(blob);
+  try { const img = new Image(); img.src = url; await img.decode(); return img; }
+  finally { URL.revokeObjectURL(url); }
+}
+async function resize(blob, max, quality) {
+  const src = await decode(blob);
+  const sw = src.width || src.naturalWidth, sh = src.height || src.naturalHeight;
+  const scale = Math.min(1, max / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * scale)), h = Math.max(1, Math.round(sh * scale));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, w, h); src.close?.();
+  const out = await new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Could not process photo'))), 'image/jpeg', quality));
+  c.width = c.height = 0;
+  return { blob: out, w, h };
+}
+
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+};
+
+function openAdd() {
+  const sel = $('#addEvent'); sel.replaceChildren();
+  for (const e of state.events) sel.append(el('option', { value: e.id, text: e.name }));
+  sel.value = state.eventId;
+  $('#addName').value = store.get('admin_upload_name') || 'Nehaz & Ashna';
+  $('#addList').replaceChildren();
+  $('#addSummary').textContent = '';
+  $('#addPickLabel').classList.remove('is-busy');
+  $('#addDialog').showModal();
+}
+$('#addBtn').addEventListener('click', openAdd);
+$('#addClose').addEventListener('click', () => { if (!addState.active) $('#addDialog').close(); else toast('Wait for the uploads to finish.'); });
+$('#addDialog').addEventListener('cancel', e => { if (addState.active) { e.preventDefault(); toast('Wait for the uploads to finish.'); } });
+
+const addState = { queue: [], active: 0, ok: 0, failed: 0, eventId: null };
+
+$('#addInput').addEventListener('change', e => {
+  const files = [...e.target.files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
+  e.target.value = '';
+  if (!files.length) return;
+  const name = $('#addName').value.trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!name) { toast('Add a name to show with these photos.'); $('#addName').focus(); return; }
+  store.set('admin_upload_name', name);
+  const eventId = $('#addEvent').value;
+  if (!addState.active) { addState.ok = 0; addState.failed = 0; }
+  addState.eventId = eventId;
+  for (const f of files) {
+    const li = el('li', { class: 'add-item' }, el('span', { class: 'a-thumb' }), el('span', { class: 'a-text', text: f.name }), el('span', { class: 'a-state', text: 'Waiting' }));
+    $('#addList').append(li);
+    addState.queue.push({ file: f, li, eventId, name });
+  }
+  $('#addPickLabel').classList.add('is-busy');
+  addSummary();
+  pumpAdd();
+});
+
+function addSummary() {
+  const left = addState.queue.length + addState.active;
+  const bits = [];
+  if (addState.ok) bits.push(`${plural(addState.ok, 'photo')} added`);
+  if (addState.failed) bits.push(`${addState.failed} didn't upload`);
+  if (left) bits.push(`${left} to go`);
+  $('#addSummary').textContent = bits.join(', ');
+}
+
+function pumpAdd() {
+  while (addState.active < 2 && addState.queue.length) {
+    const item = addState.queue.shift(); addState.active++;
+    addOne(item).finally(() => {
+      addState.active--; addSummary(); pumpAdd();
+      if (!addState.active && !addState.queue.length) addFinished();
+    });
+  }
+}
+
+async function addOne({ file, li, eventId, name }) {
+  const st = li.querySelector('.a-state');
+  try {
+    st.textContent = 'Preparing';
+    const full = await resize(file, 2560, 0.85);
+    const thumb = await resize(full.blob, 480, 0.72);
+    const preview = URL.createObjectURL(thumb.blob);
+    li.querySelector('.a-thumb').style.backgroundImage = `url("${preview}")`;
+    st.textContent = 'Uploading';
+    const p = await state.api.upload({ eventId, name, full, thumb });
+    state.urls.set(p.thumb_path, preview);
+    state.counts[eventId] ??= { pending: 0, approved: 0, rejected: 0 };
+    state.counts[eventId].approved++;
+    addState.ok++;
+    st.textContent = 'Added ✓'; li.classList.add('ok');
+  } catch (err) {
+    console.error(err);
+    addState.failed++;
+    st.textContent = "Didn't upload"; li.classList.add('bad');
+  }
+}
+
+function addFinished() {
+  $('#addPickLabel').classList.remove('is-busy');
+  renderTabs();
+  if (addState.ok) {
+    toast(`${plural(addState.ok, 'photo')} added to the ${ev(addState.eventId).name} album`);
+    if (state.eventId === addState.eventId && state.status === 'approved') load();
+  }
+}
+$('#addView').addEventListener('click', () => {
+  if (addState.active) { toast('Wait for the uploads to finish.'); return; }
+  $('#addDialog').close();
+  state.eventId = $('#addEvent').value; state.status = 'approved'; state.last = null;
+  renderTabs(); load();
+});
 
 /* =====================================================================
    Start

@@ -35,7 +35,13 @@
         <h1>Photo approvals</h1>
         <p class="who" id="whoami"></p>
       </div>
-      <button type="button" class="btn-text" id="signOut">Sign out</button>
+      <div class="top-actions">
+        <button type="button" class="btn btn-dark btn-small" id="addBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Add photos
+        </button>
+        <button type="button" class="btn-text" id="signOut">Sign out</button>
+      </div>
     </header>
 
     <nav class="events" id="eventTabs" aria-label="Event"></nav>
@@ -101,6 +107,30 @@
       <button type="button" class="btn btn-danger" id="detailReject" hidden>Reject</button>
       <button type="button" class="btn btn-light" id="detailMove"></button>
       <button type="button" class="btn btn-danger" id="detailDelete">Delete for good</button>
+    </div>
+  </dialog>
+
+  <!-- Add photos (approved straight away) -->
+  <dialog id="addDialog" class="sheet add-sheet" aria-labelledby="addTitle">
+    <div class="add-body">
+      <h3 id="addTitle">Add photos to the album</h3>
+      <p class="muted">These go straight into the album, already approved. Guests see them once the event's photos are revealed.</p>
+      <label class="field">Event
+        <select id="addEvent"></select>
+      </label>
+      <label class="field">Show as taken by
+        <input id="addName" maxlength="60" placeholder="e.g. Nehaz &amp; Ashna, or Photographer">
+      </label>
+      <label class="btn btn-dark" id="addPickLabel">
+        <input type="file" accept="image/*" multiple id="addInput" class="visually-hidden">
+        Choose photos
+      </label>
+      <p class="add-summary" id="addSummary" role="status"></p>
+      <ul class="add-list" id="addList"></ul>
+      <div class="row">
+        <button type="button" class="btn btn-outline" id="addClose">Close</button>
+        <button type="button" class="btn btn-outline" id="addView">See them</button>
+      </div>
     </div>
   </dialog>
 

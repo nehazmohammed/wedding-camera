@@ -154,3 +154,31 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .quick .q-no { background: #fff; color: var(--no); }
 .quick .q-yes { background: var(--yes); color: #fff; }
 .tile.leaving { opacity: .25; transition: opacity .2s; pointer-events: none; }
+
+/* Add photos */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.top-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.btn-small { min-height: 40px; padding: 0 14px; font-size: 14px; border-radius: 999px; gap: 6px; }
+.btn-small svg { width: 16px; height: 16px; }
+.add-sheet { max-height: calc(100svh - 32px); }
+.add-body { padding: 24px 22px 22px; display: grid; gap: 14px; }
+.add-body h3 { font-family: var(--serif); font-weight: 500; font-size: 28px; line-height: 1.1; margin: 0; }
+.field { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.field input, .field select {
+  font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: #fff; color: var(--ink); width: 100%;
+}
+.field input:focus, .field select:focus { outline: none; border-color: var(--ink); }
+#addPickLabel { cursor: pointer; }
+#addPickLabel:focus-within { outline: 3px solid #7a9cff; outline-offset: 3px; }
+#addPickLabel.is-busy { opacity: .6; }
+.add-summary { margin: 0; font-size: 14px; color: var(--ink-2); min-height: 1.2em; }
+.add-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 34svh; overflow-y: auto; }
+.add-list:empty { display: none; }
+.add-item { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; font-size: 13px; padding: 4px; border-radius: 10px; background: var(--soft); }
+.a-thumb { width: 36px; height: 36px; border-radius: 6px; background: var(--line) center/cover; }
+.a-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.a-state { padding-right: 6px; color: var(--ink-3); }
+.add-item.ok .a-state { color: var(--yes); }
+.add-item.bad { background: #fbe7e8; }
+.add-item.bad .a-state { color: var(--no); }
