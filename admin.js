@@ -194,6 +194,7 @@ const state = {
   urls: new Map(),
   last: null,        // last decision, for undo: { photo, status }
   busy: false,
+  view: (() => { try { return localStorage.getItem('admin_view') || 'swipe'; } catch { return 'swipe'; } })(),
 };
 const ev = id => state.events.find(e => e.id === id);
 const count = (eventId, status) => state.counts[eventId]?.[status] || 0;
@@ -273,17 +274,25 @@ async function load(more = false) {
 
 function render() {
   const pending = state.status === 'pending';
-  $('#review').hidden = !pending || !state.items.length;
-  $('#list').hidden = pending;
-  $('#done').hidden = !(pending && !state.items.length);
-  if (pending) {
-    if (state.items.length) renderCard();
-    else {
-      const a = count(state.eventId, 'approved');
-      $('#doneText').textContent = `No ${ev(state.eventId).name} photos are waiting. ${a ? `${plural(a, 'photo')} approved so far.` : ''}`;
-    }
-  } else renderList();
+  const has = state.items.length > 0;
+  const grid = pending && state.view === 'grid';
+  $('#viewToggle').hidden = !pending || !has;
+  document.querySelectorAll('#viewToggle button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+  $('#review').hidden = !pending || grid || !has;
+  $('#list').hidden = pending ? !(grid && has) : false;
+  $('#done').hidden = !(pending && !has);
+  if (pending && !has) {
+    const a = count(state.eventId, 'approved');
+    $('#doneText').textContent = `No ${ev(state.eventId).name} photos are waiting. ${a ? `${plural(a, 'photo')} approved so far.` : ''}`;
+  } else if (grid || !pending) renderList();
+  else renderCard();
 }
+
+document.querySelectorAll('#viewToggle button').forEach(b => b.addEventListener('click', () => {
+  state.view = b.dataset.view;
+  try { localStorage.setItem('admin_view', state.view); } catch { /* ignore */ }
+  render();
+}));
 
 /* =====================================================================
    Review card + swiping
@@ -334,6 +343,22 @@ async function decide(status) {
     console.error(err); toast("Couldn't save that. Check your connection and try again.");
     renderCard();
   } finally { state.busy = false; }
+}
+
+async function decideQuick(p, status, tile) {
+  tile?.classList.add('leaving');
+  try {
+    await state.api.setStatus([p.id], status);
+    state.counts[p.event_id].pending--;
+    state.counts[p.event_id][status]++;
+    state.items = state.items.filter(x => x.id !== p.id);
+    state.last = { photo: p, status };
+    renderTabs(); render();
+    toast(status === 'approved' ? 'Approved' : 'Rejected');
+  } catch (err) {
+    console.error(err); tile?.classList.remove('leaving');
+    toast("Couldn't save that. Check your connection and try again.");
+  }
 }
 
 async function undo() {
@@ -411,23 +436,38 @@ $('#approveAllBtn').addEventListener('click', async () => {
 /* =====================================================================
    Approved / rejected lists
    ===================================================================== */
+const ICON_YES = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+const ICON_NO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+
 function renderList() {
-  const approved = state.status === 'approved';
+  const status = state.status;
   const tools = $('#listTools'); tools.replaceChildren();
-  if (approved && count(state.eventId, 'approved')) {
+  if (status === 'pending') {
+    const n = count(state.eventId, 'pending');
+    tools.append(el('span', { class: 'zip-status', text: 'Tap ✓ or ✕ on a photo, or tap the photo to see it bigger.' }));
+    if (n > 1) tools.append(el('button', { type: 'button', class: 'btn btn-outline', text: `Approve all ${n}`, onclick: () => $('#approveAllBtn').click() }));
+    if (state.last) tools.append(el('button', { type: 'button', class: 'btn btn-outline', text: 'Undo last', onclick: undo }));
+  } else if (status === 'approved' && count(state.eventId, 'approved')) {
     tools.append(el('button', { type: 'button', class: 'btn btn-dark', id: 'zipBtn', text: `Download all ${count(state.eventId, 'approved')} (zip)`, onclick: downloadZip }),
       el('span', { class: 'zip-status', id: 'zipStatus' }));
   }
   const grid = $('#grid'); grid.replaceChildren();
   if (!state.items.length) {
-    grid.replaceChildren(el('p', { class: 'empty-list', text: approved ? 'No approved photos yet.' : 'No rejected photos.' }));
+    grid.replaceChildren(el('p', { class: 'empty-list', text: status === 'approved' ? 'No approved photos yet.' : 'No rejected photos.' }));
     grid.style.display = 'block';
   } else {
     grid.style.display = '';
     state.items.forEach((p, i) => {
       const img = el('img', { alt: `Photo by ${p.uploader_name}`, loading: 'lazy' });
       const u = state.urls.get(p.thumb_path); if (u) img.src = u;
-      grid.append(el('button', { type: 'button', class: 'thumb', onclick: () => openDetail(i) }, img, el('span', { text: p.uploader_name })));
+      const thumb = el('button', { type: 'button', class: 'thumb', 'aria-label': `Open photo by ${p.uploader_name}`, onclick: () => openDetail(i) }, img, el('span', { text: p.uploader_name }));
+      if (status !== 'pending') { grid.append(thumb); return; }
+      const tile = el('div', { class: 'tile' }, thumb);
+      const no = el('button', { type: 'button', class: 'q-no', 'aria-label': `Reject photo by ${p.uploader_name}`, onclick: () => decideQuick(p, 'rejected', tile) });
+      const yes = el('button', { type: 'button', class: 'q-yes', 'aria-label': `Approve photo by ${p.uploader_name}`, onclick: () => decideQuick(p, 'approved', tile) });
+      no.innerHTML = ICON_NO; yes.innerHTML = ICON_YES;
+      tile.append(el('div', { class: 'quick' }, no, yes));
+      grid.append(tile);
     });
   }
   $('#more').replaceChildren(state.done ? '' : el('button', { type: 'button', class: 'btn btn-outline', text: 'Show more', onclick: () => load(true) }));
@@ -440,14 +480,22 @@ async function openDetail(i) {
   const img = $('#detailImg');
   img.src = state.urls.get(p.thumb_path) || '';
   $('#detailMeta').textContent = `${p.uploader_name}, ${fmtWhen(p.created_at)}`;
-  $('#detailMove').textContent = state.status === 'approved' ? 'Move to rejected' : 'Approve instead';
+  const pending = state.status === 'pending';
+  $('#detailMove').textContent = pending ? 'Approve' : state.status === 'approved' ? 'Move to rejected' : 'Approve instead';
+  $('#detailReject').hidden = !pending;
+  $('#detailDelete').hidden = pending;
   $('#detail').showModal();
   await ensureUrls([p.path]);
   if (detailIndex === i && state.urls.get(p.path)) img.src = state.urls.get(p.path);
 }
 $('#detailClose').addEventListener('click', () => $('#detail').close());
+$('#detailReject').addEventListener('click', () => {
+  const p = state.items[detailIndex]; if (!p) return;
+  $('#detail').close(); decideQuick(p, 'rejected');
+});
 $('#detailMove').addEventListener('click', async () => {
   const p = state.items[detailIndex]; if (!p) return;
+  if (state.status === 'pending') { $('#detail').close(); decideQuick(p, 'approved'); return; }
   const to = state.status === 'approved' ? 'rejected' : 'approved';
   try {
     await state.api.setStatus([p.id], to);

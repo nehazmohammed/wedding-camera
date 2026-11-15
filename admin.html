@@ -41,6 +41,11 @@
     <nav class="events" id="eventTabs" aria-label="Event"></nav>
     <div class="filters" id="statusTabs" role="group" aria-label="Show photos"></div>
 
+    <div class="viewtoggle" id="viewToggle" role="group" aria-label="How to review" hidden>
+      <button type="button" data-view="swipe">One by one</button>
+      <button type="button" data-view="grid">All at once</button>
+    </div>
+
     <!-- Review: one photo at a time -->
     <section class="review" id="review" hidden>
       <p class="progress" id="progress"></p>
@@ -93,6 +98,7 @@
       <figcaption id="detailMeta"></figcaption>
     </figure>
     <div class="detail-actions">
+      <button type="button" class="btn btn-danger" id="detailReject" hidden>Reject</button>
       <button type="button" class="btn btn-light" id="detailMove"></button>
       <button type="button" class="btn btn-danger" id="detailDelete">Delete for good</button>
     </div>

@@ -62,7 +62,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 /* Review */
 .review { text-align: center; }
 .progress { margin: 0 0 10px; font-size: 13px; color: var(--ink-3); }
-.stage { position: relative; height: min(calc(100svh - 380px), 560px); min-height: 260px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.stage { position: relative; height: min(calc(100svh - 430px), 560px); min-height: 260px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .card {
   position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: var(--night);
   display: grid; place-items: center; cursor: grab; will-change: transform;
@@ -71,7 +71,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .card.dragging { cursor: grabbing; }
 .card.fly { transition: transform .32s ease-in, opacity .32s ease-in; }
 .card.back { transition: transform .25s cubic-bezier(.2, .9, .3, 1.2); }
-.card img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
 .card-missing { color: #ddd; padding: 24px; margin: 0; }
 .stamp {
   position: absolute; top: 22px; padding: 6px 14px; border-radius: 8px; border: 3px solid; font-weight: 600; font-size: 20px;
@@ -134,3 +134,23 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 
 @media (min-width: 560px) { .grid { grid-template-columns: repeat(4, 1fr); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* One by one / All at once */
+.viewtoggle { display: flex; justify-content: center; gap: 4px; margin: -4px 0 14px; }
+.viewtoggle button {
+  border: 0; background: none; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 14px; color: var(--ink-3);
+}
+.viewtoggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* Quick approve / reject on grid tiles */
+.tile { position: relative; }
+.tile .thumb { width: 100%; }
+.quick { position: absolute; top: 6px; right: 6px; left: 6px; display: flex; justify-content: space-between; pointer-events: none; }
+.quick button {
+  pointer-events: auto; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+.quick svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.quick .q-no { background: #fff; color: var(--no); }
+.quick .q-yes { background: var(--yes); color: #fff; }
+.tile.leaving { opacity: .25; transition: opacity .2s; pointer-events: none; }
