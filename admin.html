@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Photo approvals · Nehaz &amp; Ashna</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%9C%85%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+</head>
+<body>
+
+  <!-- ============ SIGN IN ============ -->
+  <main class="login" id="login" hidden>
+    <h1>Photo approvals</h1>
+    <p class="muted">For Nehaz &amp; Ashna only. Sign in with the email and password you set up in Supabase.</p>
+    <form id="loginForm" novalidate>
+      <label>Email<input type="email" id="loginEmail" autocomplete="username" required></label>
+      <label>Password<input type="password" id="loginPassword" autocomplete="current-password" required></label>
+      <p class="form-error" id="loginError" role="alert"></p>
+      <button class="btn btn-dark" id="loginBtn">Sign in</button>
+    </form>
+    <p class="demo-note" id="loginDemo" hidden>Demo mode: type anything to sign in.</p>
+  </main>
+
+  <!-- ============ APP ============ -->
+  <div class="app" id="app" hidden>
+    <header class="top">
+      <div>
+        <h1>Photo approvals</h1>
+        <p class="who" id="whoami"></p>
+      </div>
+      <button type="button" class="btn-text" id="signOut">Sign out</button>
+    </header>
+
+    <nav class="events" id="eventTabs" aria-label="Event"></nav>
+    <div class="filters" id="statusTabs" role="group" aria-label="Show photos"></div>
+
+    <!-- Review: one photo at a time -->
+    <section class="review" id="review" hidden>
+      <p class="progress" id="progress"></p>
+      <div class="stage" id="stage">
+        <div class="card" id="card">
+          <img id="cardImg" alt="">
+          <span class="stamp stamp-yes" aria-hidden="true">Approve</span>
+          <span class="stamp stamp-no" aria-hidden="true">Reject</span>
+          <p class="card-missing" id="cardMissing" hidden>This photo didn't finish uploading. Reject or delete it.</p>
+        </div>
+      </div>
+      <p class="meta" id="cardMeta"></p>
+      <div class="decide">
+        <button type="button" class="round no" id="rejectBtn" aria-label="Reject">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <button type="button" class="round undo" id="undoBtn" aria-label="Undo last decision" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+        </button>
+        <button type="button" class="round yes" id="approveBtn" aria-label="Approve">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+        </button>
+      </div>
+      <p class="hint">Swipe right to approve, left to reject. On a computer, use the arrow keys.</p>
+      <div class="bulk">
+        <button type="button" class="btn btn-outline" id="approveAllBtn"></button>
+      </div>
+    </section>
+
+    <!-- Approved / rejected lists -->
+    <section class="list" id="list" hidden>
+      <div class="list-tools" id="listTools"></div>
+      <div class="grid" id="grid"></div>
+      <div class="more" id="more"></div>
+    </section>
+
+    <section class="done" id="done" hidden>
+      <h2>All caught up</h2>
+      <p class="muted" id="doneText"></p>
+    </section>
+  </div>
+
+  <!-- Photo detail (approved / rejected lists) -->
+  <dialog id="detail" class="detail">
+    <button class="close" id="detailClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <figure>
+      <img id="detailImg" alt="">
+      <figcaption id="detailMeta"></figcaption>
+    </figure>
+    <div class="detail-actions">
+      <button type="button" class="btn btn-light" id="detailMove"></button>
+      <button type="button" class="btn btn-danger" id="detailDelete">Delete for good</button>
+    </div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog id="confirm" class="sheet">
+    <form method="dialog">
+      <h3 id="confirmTitle"></h3>
+      <p class="muted" id="confirmText"></p>
+      <div class="row">
+        <button class="btn btn-outline" value="cancel">Cancel</button>
+        <button class="btn btn-dark" id="confirmOk" value="ok"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

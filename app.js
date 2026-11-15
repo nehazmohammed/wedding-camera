@@ -21,13 +21,14 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
 const fmtDay = d => new Intl.DateTimeFormat('en-IN', { timeZone: IST, weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+const fmtLong = d => new Intl.DateTimeFormat('en-GB', { timeZone: IST, day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 const fmtShort = d => new Intl.DateTimeFormat('en-IN', { timeZone: IST, day: 'numeric', month: 'short' }).format(d);
 
 const state = {
   api: null,
   events: [],
   eventId: null,          // event the guest is shooting for
-  galleryId: null,        // event shown in "Developed"
+  tab: null,              // album tab: an event id, or 'mine'
   gallery: { items: [], done: false, loading: false },
   name: store.get('dc_name') || '',
   mine: [],
@@ -227,127 +228,189 @@ function el(tag, attrs = {}, ...kids) {
 }
 
 /* =====================================================================
-   Rendering
+   Screens (home ↔ album) via the URL hash: #album or #album-<tab>
+   ===================================================================== */
+function route() {
+  const h = location.hash.replace('#', '');
+  const album = h === 'album' || h.startsWith('album-');
+  const tab = h.startsWith('album-') ? h.slice(6) : null;
+  $('#home').hidden = album;
+  $('#album').hidden = !album;
+  if (album) {
+    const valid = tab === 'mine' || ev(tab);
+    showTab(valid ? tab : state.tab, false);
+  }
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+const onAlbum = () => !$('#album').hidden;
+
+/* =====================================================================
+   Home
    ===================================================================== */
 function pickDefaultEvent() {
   const wanted = ev(params.get('e'));
   const open = state.events.filter(isOpen);
-  state.eventId = (wanted && isOpen(wanted)) ? wanted.id : (open.at(-1) || state.events[0]).id;
-  if (wanted && !isOpen(wanted)) state.eventId = wanted.id; // show "opens on…" for that event
+  state.eventId = wanted ? wanted.id : (open.at(-1) || state.events[0]).id;
   const revealed = state.events.filter(isRevealed);
-  state.galleryId = (revealed.at(-1) || state.events[0]).id;
+  state.tab = (revealed.at(-1) || ev(state.eventId)).id;
 }
 
 function renderEventTabs() {
   const nav = $('#eventTabs'); nav.replaceChildren();
   for (const e of state.events) {
     nav.append(el('button', {
-      type: 'button', class: 'event-tab', 'aria-pressed': String(e.id === state.eventId),
+      type: 'button', class: 'seg-btn', 'aria-pressed': String(e.id === state.eventId),
       onclick: () => { state.eventId = e.id; renderEventTabs(); renderCamera(); },
-    }, el('span', { class: 't-name', text: e.name }), el('span', { class: 't-date', text: fmtShort(e.opens) })));
+    }, el('span', { class: 's-name', text: e.name }), el('span', { class: 's-date', text: fmtShort(e.opens) })));
   }
 }
 
 function renderCamera() {
   const e = ev(state.eventId);
-  const mineHere = state.mine.filter(p => p.event_id === e.id);
-  $('#counterDigits').textContent = String(mineHere.length).padStart(2, '0');
-  $('#camLabelMeta').textContent = `${e.name} · ${fmtShort(e.opens)}`;
-  const status = $('#cameraStatus');
+  const n = state.mine.filter(p => p.event_id === e.id).length;
   const open = isOpen(e);
-  for (const id of ['#shootLabel', '#pickLabel']) $(id).classList.toggle('is-disabled', !open);
+  $('#coverDate').textContent = `${e.name}, ${fmtLong(e.opens)}`;
+  document.querySelectorAll('[data-upload]').forEach(b => b.classList.toggle('is-closed', !open));
   $('#shootInput').disabled = $('#pickInput').disabled = !open;
 
-  if (!open) {
-    status.innerHTML = '';
-    status.append('The ', el('strong', { text: e.name }), ` camera opens on ${fmtDay(e.opens)} — in ${until(e.opens)}.`);
-  } else if (isRevealed(e)) {
-    status.innerHTML = '';
-    status.append(el('strong', { text: `${e.name} photos have developed.` }), ' You can still add more — they appear once approved.');
-  } else if (mineHere.length) {
-    status.innerHTML = '';
-    status.append(el('strong', { text: `${mineHere.length} ${mineHere.length === 1 ? 'photo' : 'photos'} developing.` }), ` Everyone sees them on ${fmtDay(e.reveal)}.`);
-  } else {
-    status.textContent = `${e.name} at ${e.venue}. Photos develop on ${fmtDay(e.reveal)}.`;
-  }
+  const status = $('#cameraStatus');
+  status.replaceChildren();
+  if (!open) status.append(`Uploads for the ${e.name} open on ${fmtDay(e.opens)}.`);
+  else if (isRevealed(e)) status.append(el('strong', { text: `${e.name} photos are out.` }), ' You can still add more.');
+  else if (n) status.append(el('strong', { text: `You've added ${n} ${n === 1 ? 'photo' : 'photos'}.` }), ` Everyone sees the album on ${fmtDay(e.reveal)}.`);
+  else status.append(`Everyone sees the ${e.name} album on ${fmtDay(e.reveal)}.`);
 
-  const hasName = !!state.name;
-  $('#shootingAs').hidden = !hasName;
+  $('#shootingAs').hidden = !state.name;
   $('#shootingName').textContent = state.name;
 }
 
-function tile(photo, list, index, { chip } = {}) {
+/* =====================================================================
+   Album
+   ===================================================================== */
+function renderAlbumTabs() {
+  const nav = $('#galleryTabs'); nav.replaceChildren();
+  const tabs = [...state.events.map(e => [e.id, e.name]), ['mine', 'My photos']];
+  for (const [id, label] of tabs) {
+    nav.append(el('button', {
+      type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(id === state.tab),
+      onclick: () => showTab(id),
+    }, label));
+  }
+}
+
+function showTab(tab, push = true) {
+  state.tab = tab;
+  if (push) { try { history.replaceState(null, '', `#album-${tab}`); } catch { /* sandboxed */ } }
+  renderAlbumTabs();
+  if (tab === 'mine') renderMine(); else loadGallery(true);
+}
+
+function shot(photo, list, index, { pending } = {}) {
   const img = el('img', { alt: `Photo by ${photo.uploader_name}`, loading: 'lazy', decoding: 'async' });
   const u = state.urls.get(photo.thumb_path);
   if (u) img.src = u;
-  return el('button', { type: 'button', class: 'tile', onclick: () => openViewer(list, index) },
-    img, chip ? el('span', { class: 'chip', text: chip }) : null);
+  if (photo.width && photo.height) { img.width = photo.width; img.height = photo.height; }
+  return el('button', { type: 'button', class: 'shot', onclick: () => openViewer(list, index) },
+    img, el('span', { class: 'who', text: pending ? 'Not revealed yet' : photo.uploader_name }));
 }
 
+function setCount(text) { $('#albumCount').textContent = text; }
+
 async function renderMine() {
-  const body = $('#mineBody');
-  if (!state.mine.length) {
-    body.replaceChildren(el('div', { class: 'empty' }, el('p', { text: 'Your photos will appear here as soon as you take them.' })));
+  if (!onAlbum() || state.tab !== 'mine') return;
+  $('#album').classList.remove('is-dark');
+  const body = $('#galleryBody');
+  const n = state.mine.length;
+  setCount(n ? `${n} ${n === 1 ? 'photo' : 'photos'} by you. Only you can see these.` : '');
+  if (!n) {
+    body.replaceChildren(el('div', { class: 'empty' },
+      el('h3', { text: 'No photos yet' }),
+      el('p', { text: 'Tap "Add photos" to upload. Your photos show up here straight away.' })));
     return;
   }
   await ensureUrls(state.mine.map(p => p.thumb_path));
-  const grid = el('div', { class: 'grid' });
-  state.mine.forEach((p, i) => {
-    const e = ev(p.event_id);
-    grid.append(tile(p, state.mine, i, { chip: isRevealed(e) ? e.name : 'Developing' }));
-  });
+  if (state.tab !== 'mine') return;
+  const grid = el('div', { class: 'masonry' });
+  state.mine.forEach((p, i) => grid.append(shot(p, state.mine, i, { pending: !isRevealed(ev(p.event_id)) })));
   body.replaceChildren(grid);
-}
-
-function renderGalleryTabs() {
-  const nav = $('#galleryTabs'); nav.replaceChildren();
-  for (const e of state.events) {
-    nav.append(el('button', {
-      type: 'button', class: 'mini-tab', 'aria-pressed': String(e.id === state.galleryId),
-      onclick: () => { if (state.galleryId !== e.id) { state.galleryId = e.id; renderGalleryTabs(); loadGallery(true); } },
-    }, e.name, isRevealed(e) ? null : el('span', { class: 'lock', 'aria-label': 'locked', text: '🔒' })));
-  }
 }
 
 async function loadGallery(reset = true) {
   const g = state.gallery;
+  const id = state.tab;
+  if (id === 'mine' || !ev(id)) return;
+  if (reset) { g.items = []; g.done = false; g.loading = false; }
   if (g.loading) return;
-  if (reset) { g.items = []; g.done = false; }
   g.loading = true;
-  const id = state.galleryId;
   try {
     const rows = await state.api.developed(id, g.items.length);
-    if (id !== state.galleryId) return;
+    if (id !== state.tab) return;
     g.items.push(...rows);
     g.done = rows.length < PAGE;
     await ensureUrls(rows.map(p => p.thumb_path));
   } catch (err) {
-    console.error(err); toast('Could not load photos. Pull to refresh and try again.');
+    console.error(err); toast("Couldn't load photos. Check your connection and reload the page.");
   } finally { g.loading = false; }
-  renderGallery();
+  if (id === state.tab) renderGallery();
 }
 
-function renderGallery() {
+function countdown(target) {
+  const ms = Math.max(0, target - now());
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5), m = Math.ceil(ms / 6e4);
+  if (d >= 1) return [d, d === 1 ? 'day' : 'days'];
+  if (h >= 1) return [h, h === 1 ? 'hour' : 'hours'];
+  return [Math.max(1, m), m === 1 ? 'minute' : 'minutes'];
+}
+
+async function renderGallery() {
+  if (!onAlbum() || state.tab === 'mine') return;
   const body = $('#galleryBody');
-  const e = ev(state.galleryId);
+  const e = ev(state.tab);
   const g = state.gallery;
-  if (!g.items.length) {
-    if (!isRevealed(e)) {
-      body.replaceChildren(el('div', { class: 'locked' },
-        el('div', { class: 'film', 'aria-hidden': 'true', text: '🎞️' }),
-        el('p', { class: 'big', text: `${e.name} photos are developing` }),
-        el('p', { text: `They'll be ready on ${fmtDay(e.reveal)}. Come back then!` }),
-        el('p', { class: 'count', text: `Ready in ${until(e.reveal)}` })));
-    } else {
-      body.replaceChildren(el('div', { class: 'empty' }, el('p', { text: `No ${e.name} photos here yet — Nehaz & Ashna are still choosing. Check back soon.` })));
-    }
+  const dark = !g.items.length && !isRevealed(e);
+  $('#album').classList.toggle('is-dark', dark);
+
+  if (dark) {
+    setCount(`Revealed on ${fmtDay(e.reveal)}`);
+    const mineHere = state.mine.filter(p => p.event_id === e.id).slice(0, 3);
+    await ensureUrls(mineHere.map(p => p.thumb_path));
+    const [num, unit] = countdown(e.reveal);
+    body.replaceChildren(el('div', { class: 'reveal' },
+      hourglass(),
+      el('p', { class: 'reveal-label', text: 'Photos reveal in' }),
+      el('p', { class: 'reveal-num', text: String(num).padStart(2, '0') }),
+      el('p', { class: 'reveal-unit', text: unit }),
+      mineHere.length ? el('div', { class: 'fan', 'aria-hidden': 'true' },
+        mineHere.map(p => el('img', { src: state.urls.get(p.thumb_path) || '', alt: '' }))) : null,
+      el('p', { class: 'reveal-note', text: mineHere.length
+        ? `Your ${e.name} photos are waiting with everyone else's. The album opens on ${fmtDay(e.reveal)}.`
+        : `The ${e.name} album opens on ${fmtDay(e.reveal)}, once Nehaz & Ashna have picked their favourites.` })));
     return;
   }
-  const grid = el('div', { class: 'grid' });
-  g.items.forEach((p, i) => grid.append(tile(p, g.items, i)));
+  if (!g.items.length) {
+    setCount('0 photos');
+    body.replaceChildren(el('div', { class: 'empty' },
+      el('h3', { text: 'Coming soon' }),
+      el('p', { text: `Nehaz & Ashna are still picking the ${e.name} photos. Check back soon.` })));
+    return;
+  }
+  setCount(`${g.items.length}${g.done ? '' : '+'} photos`);
+  const grid = el('div', { class: 'masonry' });
+  g.items.forEach((p, i) => grid.append(shot(p, g.items, i)));
   const kids = [grid];
-  if (!g.done) kids.push(el('div', { class: 'more' }, el('button', { type: 'button', class: 'btn btn-ghost', text: 'Show more', onclick: () => loadGallery(false) })));
+  if (!g.done) kids.push(el('div', { class: 'more' }, el('button', { type: 'button', class: 'btn btn-outline', text: 'Show more photos', onclick: () => loadGallery(false) })));
   body.replaceChildren(...kids);
+}
+
+function hourglass() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9');
+  svg.append(path);
+  return svg;
 }
 
 /* =====================================================================
@@ -355,27 +418,24 @@ function renderGallery() {
    ===================================================================== */
 const queue = [];
 let active = 0;
+let batch = [];
 
 function handleFiles(fileList) {
   const files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
   if (!files.length) return;
   if (!state.name) { state.pendingFiles = files; openNameDialog(); return; }
   const e = ev(state.eventId);
-  if (!isOpen(e)) { toast(`The ${e.name} camera isn't open yet.`); return; }
-  if (files.length > MAX_PER_BATCH) toast(`Uploading the first ${MAX_PER_BATCH} — add the rest after.`);
-  const cam = $('.camera'); cam.classList.add('flash'); setTimeout(() => cam.classList.remove('flash'), 180);
-  for (const f of files.slice(0, MAX_PER_BATCH)) {
-    const item = { file: f, eventId: e.id, li: uploadRow() };
-    queue.push(item);
-  }
+  if (!isOpen(e)) { toast(`Uploads for the ${e.name} open on ${fmtDay(e.opens)}.`); return; }
+  if (files.length > MAX_PER_BATCH) toast(`Uploading the first ${MAX_PER_BATCH}. Add the rest after.`);
+  if (onAlbum()) location.hash = '#'; // show progress on the home screen
+  for (const f of files.slice(0, MAX_PER_BATCH)) queue.push({ file: f, eventId: e.id, li: uploadRow() });
   pump();
 }
 
 function uploadRow() {
   const li = el('li', { class: 'upload' },
     el('span', { class: 'u-thumb' }),
-    el('div', {}, el('div', { class: 'u-text' }, el('span', { class: 'u-label', text: 'Waiting…' }), el('span', { class: 'u-pct' })),
-      el('div', { class: 'u-bar' }, el('i'))));
+    el('div', {}, el('span', { class: 'u-label', text: 'Waiting…' }), el('div', { class: 'u-bar' }, el('i'))));
   $('#uploads').append(li);
   return li;
 }
@@ -388,13 +448,16 @@ function setRow(li, label, pct, cls) {
 function pump() {
   while (active < 2 && queue.length) {
     const item = queue.shift(); active++;
-    processItem(item).finally(() => { active--; pump(); });
+    processItem(item).finally(() => {
+      active--; pump();
+      if (!active && !queue.length && batch.length) { showPile(batch); batch = []; }
+    });
   }
 }
 
 async function processItem({ file, eventId, li }) {
   try {
-    setRow(li, 'Preparing…', 15);
+    setRow(li, 'Getting it ready…', 15);
     const full = await resize(file, FULL_MAX, FULL_Q);
     const thumb = await resize(full.blob, THUMB_MAX, THUMB_Q);
     const preview = URL.createObjectURL(thumb.blob);
@@ -403,32 +466,52 @@ async function processItem({ file, eventId, li }) {
     const photo = await state.api.upload({ eventId, name: state.name, full, thumb });
     state.urls.set(photo.thumb_path, preview);
     state.mine.unshift(photo);
-    setRow(li, 'Saved ✓', 100, 'done');
-    renderCamera(); renderMine();
-    setTimeout(() => li.remove(), 2500);
+    batch.push(photo);
+    setRow(li, 'Uploaded', 100, 'done');
+    renderCamera();
+    setTimeout(() => li.remove(), 1200);
   } catch (err) {
     console.error(err);
-    setRow(li, 'Upload failed — tap to retry', 100, 'error');
-    li.style.cursor = 'pointer';
+    setRow(li, "Didn't upload. Tap to try again", 100, 'error');
     li.addEventListener('click', () => {
-      li.classList.remove('error'); li.style.cursor = '';
+      li.classList.remove('error');
       queue.push({ file, eventId, li }); pump();
     }, { once: true });
   }
 }
 
+function showPile(photos) {
+  const d = $('#stackDialog');
+  const e = ev(photos[0].event_id);
+  const pile = $('#pile'); pile.replaceChildren();
+  photos.slice(-4).forEach((p, i, arr) => {
+    const img = el('img', { src: state.urls.get(p.thumb_path) || '', alt: '' });
+    img.style.setProperty('--r', `${[-7, 5, -3, 2][i % 4]}deg`);
+    img.style.animationDelay = `${i * 0.18}s`;
+    pile.append(img);
+    if (i === arr.length - 1) img.alt = `Your latest photo`;
+  });
+  const n = photos.length;
+  $('#stackTitle').textContent = n === 1 ? 'Photo added' : `${n} photos added`;
+  $('#stackText').textContent = isRevealed(e)
+    ? `They'll appear in the ${e.name} album once Nehaz & Ashna approve them.`
+    : `Everyone sees the ${e.name} album on ${fmtDay(e.reveal)}. Until then, only you can see them.`;
+  if (!d.open) d.showModal();
+}
+$('#stackDone').addEventListener('click', () => $('#stackDialog').close());
+$('#stackMine').addEventListener('click', () => { $('#stackDialog').close(); state.tab = 'mine'; location.hash = '#album-mine'; });
+
 /* =====================================================================
    Name dialog
    ===================================================================== */
 function openNameDialog() {
-  const d = $('#nameDialog');
   $('#nameInput').value = state.name;
-  d.showModal();
+  $('#nameDialog').showModal();
   setTimeout(() => $('#nameInput').focus(), 50);
 }
-$('#nameForm').addEventListener('submit', ev => {
+$('#nameForm').addEventListener('submit', e => {
   const v = $('#nameInput').value.trim().replace(/\s+/g, ' ').slice(0, 60);
-  if (!v) { ev.preventDefault(); return; }
+  if (!v) { e.preventDefault(); return; }
   state.name = v; store.set('dc_name', v);
   renderCamera();
   if (state.pendingFiles) { const f = state.pendingFiles; state.pendingFiles = null; setTimeout(() => handleFiles(f), 0); }
@@ -453,7 +536,7 @@ async function showViewerPhoto() {
   const img = $('#viewerImg');
   img.src = state.urls.get(p.thumb_path) || '';
   img.alt = `Photo by ${p.uploader_name}`;
-  const cap = $('#viewerCaption'); cap.replaceChildren(el('strong', { text: p.uploader_name }), ` · ${ev(p.event_id).name}`);
+  $('#viewerCaption').replaceChildren(el('strong', { text: p.uploader_name }), ` at the ${ev(p.event_id).name}`);
   $('#viewerPrev').hidden = viewer.index === 0;
   $('#viewerNext').hidden = viewer.index >= viewer.list.length - 1;
   $('#viewerDelete').hidden = p.uploader_id !== state.api.uid;
@@ -500,45 +583,52 @@ $('#confirmDialog').addEventListener('close', async () => {
     renderCamera(); renderMine(); renderGallery();
     toast('Photo deleted');
   } catch (err) {
-    console.error(err); toast('Could not delete. Please try again.');
+    console.error(err); toast("Couldn't delete the photo. Check your connection and try again.");
   } finally { btn.disabled = false; }
 });
 
 /* =====================================================================
    Boot
    ===================================================================== */
+document.querySelectorAll('[data-upload]').forEach(b => b.addEventListener('click', () => {
+  const e = ev(state.eventId);
+  if (e && !isOpen(e)) toast(`Uploads for the ${e.name} open on ${fmtDay(e.opens)}.`);
+}));
 $('#shootInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 $('#pickInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 
 async function boot() {
   $('#demoNote').hidden = !DEMO;
+  // Optional cover photo: hide it quietly if cover.jpg isn't uploaded.
+  document.querySelectorAll('.cover-img').forEach(img => {
+    if (img.complete && !img.naturalWidth) img.remove();
+    else img.addEventListener('error', () => img.remove());
+  });
   try {
     state.api = DEMO ? demoApi() : await supabaseApi();
     state.events = (await state.api.events()).map(e => ({ ...e, opens: new Date(e.uploads_open_at), reveal: new Date(e.reveal_at) }));
   } catch (err) {
     console.error(err);
     const detail = (err && (err.message || err.error_description || err.code)) || String(err);
-    $('main').replaceChildren(el('div', { class: 'fatal' },
-      el('p', { text: 'The camera could not start. Please check your connection and reload.' }),
+    $('.panel').replaceChildren(el('div', { class: 'fatal' },
+      el('p', { text: "The photo album couldn't load. Check your connection and reload the page." }),
       el('p', { class: 'fatal-detail', text: `Details: ${detail}` })));
     return;
   }
   pickDefaultEvent();
   renderEventTabs();
   renderCamera();
-  renderGalleryTabs();
   try { state.mine = await state.api.mine(); } catch (err) { console.error(err); }
   renderCamera();
-  await renderMine();
-  await loadGallery(true);
+  route();
 
-  // Keep countdowns fresh; re-check the gallery when an event develops.
+  // Keep countdowns fresh; reload the album when an event is revealed.
   let lastRevealed = state.events.filter(isRevealed).length;
   setInterval(() => {
     renderCamera();
     const r = state.events.filter(isRevealed).length;
-    if (r !== lastRevealed) { lastRevealed = r; renderGalleryTabs(); renderMine(); loadGallery(true); }
-    else if (!state.gallery.items.length) renderGallery();
+    if (r !== lastRevealed) { lastRevealed = r; if (onAlbum()) showTab(state.tab, false); }
+    else if (onAlbum() && state.tab !== 'mine' && !state.gallery.items.length) renderGallery();
   }, 30000);
 }
 boot();

@@ -15,12 +15,30 @@ so nobody can get photos early by poking at the website code.
 ## Files
 
 ```
-index.html          guest page
-styles.css          design
-app.js              upload, gallery, viewer, delete
-config.js           your Supabase URL + key (empty = demo mode)
+index.html          guest page (home + album)
+styles.css          guest page design
+app.js              uploads, album, reveal countdown, viewer, delete
+admin.html          approvals page for Nehaz & Ashna  →  https://<your-site>/admin.html
+admin.css           approvals page design
+admin.js            review, swipe, undo, approve all, zip download
+config.js           your Supabase URL + publishable key (empty = demo mode)
+cover.jpg           optional cover photo (any landscape or portrait photo)
 supabase/schema.sql database tables, reveal schedule, access rules, storage bucket
+                    (keep this on your computer; don't upload it, it has your emails in it)
 ```
+
+## Approving photos
+
+Open `https://<your-site>/admin.html` and sign in with the email and password you created in
+Supabase → Authentication → Users. Either of you can approve.
+
+- **To review:** one photo at a time. Swipe right (or ✓) to approve, left (or ✕) to reject. ↶ undoes the last one.
+  "Approve all" approves everything waiting for that event.
+- **Approved / Rejected:** tap a photo to switch it, or delete it for good.
+- **Download all (zip):** saves every approved photo for that event. Best done on a computer,
+  since a big event can be several hundred MB.
+
+Approved photos only become visible to guests once the event's reveal time has passed.
 
 ## Try it now (demo mode)
 
