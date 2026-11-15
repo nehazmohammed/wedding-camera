@@ -256,3 +256,4 @@ dialog::backdrop { background: rgba(28, 16, 20, .55); backdrop-filter: blur(3px)
   .tile { animation: none; }
   * { transition: none !important; }
 }
+.fatal-detail { font-size: 13px; color: var(--muted); word-break: break-word; margin-top: 8px; }

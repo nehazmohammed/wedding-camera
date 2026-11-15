@@ -517,7 +517,10 @@ async function boot() {
     state.events = (await state.api.events()).map(e => ({ ...e, opens: new Date(e.uploads_open_at), reveal: new Date(e.reveal_at) }));
   } catch (err) {
     console.error(err);
-    $('main').replaceChildren(el('p', { class: 'fatal', text: 'The camera could not start. Please check your connection and reload.' }));
+    const detail = (err && (err.message || err.error_description || err.code)) || String(err);
+    $('main').replaceChildren(el('div', { class: 'fatal' },
+      el('p', { text: 'The camera could not start. Please check your connection and reload.' }),
+      el('p', { class: 'fatal-detail', text: `Details: ${detail}` })));
     return;
   }
   pickDefaultEvent();
