@@ -14,7 +14,6 @@
   --danger: #c62f3b;
   --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --sans: "Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --urdu: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif;
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +87,6 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .signed { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--ink-3); }
 .signed strong { color: var(--ink-2); font-weight: 500; }
 .link { background: none; border: 0; padding: 4px; margin-left: 2px; font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.urdu { font-family: var(--urdu); font-size: 15px; line-height: 2.3; color: var(--ink-3); text-align: center; margin: 22px 0 0; }
 .demo-note { text-align: center; color: var(--danger); font-size: 13px; margin: 6px 0 0; }
 
 /* Upload progress */
@@ -104,7 +102,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 /* ---------- Album ---------- */
 .album-head { position: sticky; top: 0; z-index: 5; background: var(--bg); }
 .album-cover {
-  position: relative; height: 150px; overflow: hidden;
+  position: relative; height: calc(64px + env(safe-area-inset-top)); overflow: hidden;
   background:
     radial-gradient(60% 60% at 78% 20%, rgba(255, 214, 150, .55), transparent 70%),
     linear-gradient(170deg, #4a3a32, #171110);
@@ -113,11 +111,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
   background: rgba(255, 255, 255, .85); color: var(--ink); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
-.round-btn.back { left: 14px; top: calc(14px + env(safe-area-inset-top)); z-index: 1; }
-.album-title { font-family: var(--serif); font-weight: 500; font-size: 30px; line-height: 1.1; margin: 16px 20px 2px; }
+.round-btn.back { left: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 1; }
+.album-title { font-family: var(--serif); font-weight: 500; font-size: 26px; line-height: 1.1; margin: 12px 20px 0; }
 .album-count { margin: 0 20px; font-size: 13px; color: var(--ink-3); min-height: 1.4em; }
 
-.tabs { display: flex; gap: 22px; padding: 0 20px; margin-top: 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs { display: flex; gap: 22px; padding: 0 20px; margin-top: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
   border: 0; background: none; padding: 10px 0 11px; cursor: pointer; white-space: nowrap;
@@ -144,7 +142,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 /* Reveal countdown (dark) */
 .reveal {
-  margin: -12px -12px 0; min-height: calc(100svh - 270px); padding: 48px 24px 110px;
+  margin: -12px -12px 0; min-height: calc(100svh - 190px); padding: 48px 24px 110px;
   background: var(--night); color: #fff; text-align: center;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
