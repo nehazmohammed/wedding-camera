@@ -113,7 +113,7 @@ async function supabaseApi() {
 function demoApi() {
   const uid = 'demo-guest';
   const events = [
-    { id: 'sanchak', name: 'Sanchak', name_ur: 'سانچق', venue: 'Crown Banjara Banquet', event_date: '2026-12-19', uploads_open_at: '2026-12-19T00:00:00+05:30', reveal_at: '2026-12-19T18:00:00+05:30', sort: 1 },
+    { id: 'sanchak', name: 'Haldi & Sanchak', name_ur: 'سانچق', venue: 'Crown Banjara Banquet', event_date: '2026-12-19', uploads_open_at: '2026-12-19T00:00:00+05:30', reveal_at: '2026-12-19T18:00:00+05:30', sort: 1 },
     { id: 'nikah', name: 'Nikah', name_ur: 'نکاح', venue: 'Metro Convention', event_date: '2026-12-21', uploads_open_at: '2026-12-21T00:00:00+05:30', reveal_at: '2026-12-21T18:00:00+05:30', sort: 2 },
     { id: 'walima', name: 'Walima', name_ur: 'ولیمہ', venue: 'Metro Convention', event_date: '2026-12-23', uploads_open_at: '2026-12-23T00:00:00+05:30', reveal_at: '2026-12-23T18:00:00+05:30', sort: 3 },
   ];

@@ -59,7 +59,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .seg-btn {
   border: 1.5px solid var(--line); background: var(--bg); border-radius: 12px; padding: 9px 4px 8px; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; line-height: 1.2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.2;
 }
 .seg-btn .s-name { font-weight: 600; font-size: 15px; }
 .seg-btn .s-date { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
