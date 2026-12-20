@@ -33,7 +33,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------- Cover (home) ---------- */
 .cover {
-  position: relative; height: 62svh; min-height: 400px; max-height: 640px; overflow: hidden;
+  position: relative; height: 50svh; min-height: 330px; max-height: 540px; overflow: hidden;
   /* Fallback when there's no cover.jpg: warm evening light */
   background:
     radial-gradient(60% 45% at 78% 18%, rgba(255, 214, 150, .55), transparent 70%),
