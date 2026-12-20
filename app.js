@@ -22,6 +22,11 @@ const store = {
 };
 const fmtDay = d => new Intl.DateTimeFormat('en-IN', { timeZone: IST, weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 const fmtLong = d => new Intl.DateTimeFormat('en-GB', { timeZone: IST, day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+const fmtReveal = d => {
+  const day = fmtDay(d);
+  const time = new Intl.DateTimeFormat('en-IN', { timeZone: IST, hour: 'numeric', minute: '2-digit', hour12: true }).format(d).replace(':00', '').replace(/\s?([ap])\.?m\.?/i, ' $1m').toLowerCase();
+  return `${day} at ${time}`;
+};
 const fmtShort = d => new Intl.DateTimeFormat('en-IN', { timeZone: IST, day: 'numeric', month: 'short' }).format(d);
 
 const state = {
@@ -108,9 +113,9 @@ async function supabaseApi() {
 function demoApi() {
   const uid = 'demo-guest';
   const events = [
-    { id: 'sanchak', name: 'Sanchak', name_ur: 'سانچق', venue: 'Crown Banjara Banquet', event_date: '2026-12-19', uploads_open_at: '2026-12-19T00:00:00+05:30', reveal_at: '2026-12-19T00:00:00+05:30', sort: 1 },
-    { id: 'nikah', name: 'Nikah', name_ur: 'نکاح', venue: 'Metro Convention', event_date: '2026-12-21', uploads_open_at: '2026-12-21T00:00:00+05:30', reveal_at: '2026-12-21T00:00:00+05:30', sort: 2 },
-    { id: 'walima', name: 'Walima', name_ur: 'ولیمہ', venue: 'Metro Convention', event_date: '2026-12-23', uploads_open_at: '2026-12-23T00:00:00+05:30', reveal_at: '2026-12-23T00:00:00+05:30', sort: 3 },
+    { id: 'sanchak', name: 'Sanchak', name_ur: 'سانچق', venue: 'Crown Banjara Banquet', event_date: '2026-12-19', uploads_open_at: '2026-12-19T00:00:00+05:30', reveal_at: '2026-12-19T18:00:00+05:30', sort: 1 },
+    { id: 'nikah', name: 'Nikah', name_ur: 'نکاح', venue: 'Metro Convention', event_date: '2026-12-21', uploads_open_at: '2026-12-21T00:00:00+05:30', reveal_at: '2026-12-21T18:00:00+05:30', sort: 2 },
+    { id: 'walima', name: 'Walima', name_ur: 'ولیمہ', venue: 'Metro Convention', event_date: '2026-12-23', uploads_open_at: '2026-12-23T00:00:00+05:30', reveal_at: '2026-12-23T18:00:00+05:30', sort: 3 },
   ];
   const blobs = new Map();
   const photos = [];
@@ -278,8 +283,8 @@ function renderCamera() {
   status.replaceChildren();
   if (!open) status.append(`Uploads for the ${e.name} open on ${fmtDay(e.opens)}.`);
   else if (isRevealed(e)) status.append(el('strong', { text: n ? `You've added ${n} ${n === 1 ? 'photo' : 'photos'}.` : `The ${e.name} album is open.` }), ' Photos appear for everyone as soon as Nehaz & Ashna approve them.');
-  else if (n) status.append(el('strong', { text: `You've added ${n} ${n === 1 ? 'photo' : 'photos'}.` }), ` Everyone sees the album on ${fmtDay(e.reveal)}.`);
-  else status.append(`Everyone sees the ${e.name} album on ${fmtDay(e.reveal)}.`);
+  else if (n) status.append(el('strong', { text: `You've added ${n} ${n === 1 ? 'photo' : 'photos'}.` }), ` Everyone sees the album on ${fmtReveal(e.reveal)}.`);
+  else status.append(`Everyone sees the ${e.name} album on ${fmtReveal(e.reveal)}.`);
 
   $('#shootingAs').hidden = !state.name;
   $('#shootingName').textContent = state.name;
@@ -372,7 +377,7 @@ async function renderGallery() {
   $('#album').classList.toggle('is-dark', dark);
 
   if (dark) {
-    setCount(`Revealed on ${fmtDay(e.reveal)}`);
+    setCount(`Opens ${fmtReveal(e.reveal)}`);
     const mineHere = state.mine.filter(p => p.event_id === e.id).slice(0, 3);
     await ensureUrls(mineHere.map(p => p.thumb_path));
     const [num, unit] = countdown(e.reveal);
@@ -384,8 +389,8 @@ async function renderGallery() {
       mineHere.length ? el('div', { class: 'fan', 'aria-hidden': 'true' },
         mineHere.map(p => el('img', { src: state.urls.get(p.thumb_path) || '', alt: '' }))) : null,
       el('p', { class: 'reveal-note', text: mineHere.length
-        ? `Your ${e.name} photos are waiting with everyone else's. The album opens on ${fmtDay(e.reveal)}.`
-        : `The ${e.name} album opens on ${fmtDay(e.reveal)}, once Nehaz & Ashna have picked their favourites.` })));
+        ? `Your ${e.name} photos are waiting with everyone else's. The album opens on ${fmtReveal(e.reveal)}.`
+        : `The ${e.name} album opens on ${fmtReveal(e.reveal)}, once Nehaz & Ashna have picked their favourites.` })));
     return;
   }
   if (!g.items.length) {
@@ -495,7 +500,7 @@ function showPile(photos) {
   $('#stackTitle').textContent = n === 1 ? 'Photo added' : `${n} photos added`;
   $('#stackText').textContent = isRevealed(e)
     ? `Everyone will see them in the ${e.name} album as soon as Nehaz & Ashna approve them.`
-    : `Everyone sees the ${e.name} album on ${fmtDay(e.reveal)}. Until then, only you can see them.`;
+    : `Everyone sees the ${e.name} album on ${fmtReveal(e.reveal)}. Until then, only you can see them.`;
   if (!d.open) d.showModal();
 }
 $('#stackDone').addEventListener('click', () => $('#stackDialog').close());
