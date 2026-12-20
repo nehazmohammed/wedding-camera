@@ -108,9 +108,9 @@ async function supabaseApi() {
 function demoApi() {
   const uid = 'demo-guest';
   const events = [
-    { id: 'sanchak', name: 'Sanchak', name_ur: 'سانچق', venue: 'Crown Banjara Banquet', event_date: '2026-12-19', uploads_open_at: '2026-12-19T00:00:00+05:30', reveal_at: '2026-12-21T00:00:00+05:30', sort: 1 },
-    { id: 'nikah', name: 'Nikah', name_ur: 'نکاح', venue: 'Metro Convention', event_date: '2026-12-21', uploads_open_at: '2026-12-21T00:00:00+05:30', reveal_at: '2026-12-23T00:00:00+05:30', sort: 2 },
-    { id: 'walima', name: 'Walima', name_ur: 'ولیمہ', venue: 'Metro Convention', event_date: '2026-12-23', uploads_open_at: '2026-12-23T00:00:00+05:30', reveal_at: '2026-12-24T00:00:00+05:30', sort: 3 },
+    { id: 'sanchak', name: 'Sanchak', name_ur: 'سانچق', venue: 'Crown Banjara Banquet', event_date: '2026-12-19', uploads_open_at: '2026-12-19T00:00:00+05:30', reveal_at: '2026-12-19T00:00:00+05:30', sort: 1 },
+    { id: 'nikah', name: 'Nikah', name_ur: 'نکاح', venue: 'Metro Convention', event_date: '2026-12-21', uploads_open_at: '2026-12-21T00:00:00+05:30', reveal_at: '2026-12-21T00:00:00+05:30', sort: 2 },
+    { id: 'walima', name: 'Walima', name_ur: 'ولیمہ', venue: 'Metro Convention', event_date: '2026-12-23', uploads_open_at: '2026-12-23T00:00:00+05:30', reveal_at: '2026-12-23T00:00:00+05:30', sort: 3 },
   ];
   const blobs = new Map();
   const photos = [];
@@ -277,7 +277,7 @@ function renderCamera() {
   const status = $('#cameraStatus');
   status.replaceChildren();
   if (!open) status.append(`Uploads for the ${e.name} open on ${fmtDay(e.opens)}.`);
-  else if (isRevealed(e)) status.append(el('strong', { text: `${e.name} photos are out.` }), ' You can still add more.');
+  else if (isRevealed(e)) status.append(el('strong', { text: n ? `You've added ${n} ${n === 1 ? 'photo' : 'photos'}.` : `The ${e.name} album is open.` }), ' Photos appear for everyone as soon as Nehaz & Ashna approve them.');
   else if (n) status.append(el('strong', { text: `You've added ${n} ${n === 1 ? 'photo' : 'photos'}.` }), ` Everyone sees the album on ${fmtDay(e.reveal)}.`);
   else status.append(`Everyone sees the ${e.name} album on ${fmtDay(e.reveal)}.`);
 
@@ -312,7 +312,7 @@ function shot(photo, list, index, { pending } = {}) {
   if (u) img.src = u;
   if (photo.width && photo.height) { img.width = photo.width; img.height = photo.height; }
   return el('button', { type: 'button', class: 'shot', onclick: () => openViewer(list, index) },
-    img, el('span', { class: 'who', text: pending ? 'Not revealed yet' : photo.uploader_name }));
+    img, el('span', { class: 'who', text: pending ? 'Waiting for approval' : photo.uploader_name }));
 }
 
 function setCount(text) { $('#albumCount').textContent = text; }
@@ -332,7 +332,7 @@ async function renderMine() {
   await ensureUrls(state.mine.map(p => p.thumb_path));
   if (state.tab !== 'mine') return;
   const grid = el('div', { class: 'masonry' });
-  state.mine.forEach((p, i) => grid.append(shot(p, state.mine, i, { pending: !isRevealed(ev(p.event_id)) })));
+  state.mine.forEach((p, i) => grid.append(shot(p, state.mine, i, { pending: p.status !== 'approved' })));
   body.replaceChildren(grid);
 }
 
@@ -494,7 +494,7 @@ function showPile(photos) {
   const n = photos.length;
   $('#stackTitle').textContent = n === 1 ? 'Photo added' : `${n} photos added`;
   $('#stackText').textContent = isRevealed(e)
-    ? `They'll appear in the ${e.name} album once Nehaz & Ashna approve them.`
+    ? `Everyone will see them in the ${e.name} album as soon as Nehaz & Ashna approve them.`
     : `Everyone sees the ${e.name} album on ${fmtDay(e.reveal)}. Until then, only you can see them.`;
   if (!d.open) d.showModal();
 }
