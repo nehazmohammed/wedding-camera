@@ -277,7 +277,7 @@ function renderCamera() {
   const open = isOpen(e);
   $('#coverDate').textContent = `${e.name}, ${fmtLong(e.opens)}`;
   document.querySelectorAll('[data-upload]').forEach(b => b.classList.toggle('is-closed', !open));
-  $('#shootInput').disabled = $('#pickInput').disabled = !open;
+  $('#shootInput').disabled = $('#pickInput').disabled = $('#pickInput2').disabled = !open;
 
   const status = $('#cameraStatus');
   status.replaceChildren();
@@ -601,6 +601,7 @@ document.querySelectorAll('[data-upload]').forEach(b => b.addEventListener('clic
 }));
 $('#shootInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 $('#pickInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+$('#pickInput2').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 
 async function boot() {
   $('#demoNote').hidden = !DEMO;

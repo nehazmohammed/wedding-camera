@@ -10,13 +10,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261220d">
+  <link rel="stylesheet" href="styles.css?v=20261220e">
 </head>
 <body>
 
   <!-- File pickers (shared by every upload button) -->
-  <input type="file" accept="image/*" multiple id="pickInput" class="visually-hidden" aria-label="Upload photos from your phone">
-  <input type="file" accept="image/*" capture="environment" id="shootInput" class="visually-hidden" aria-label="Take a photo">
 
   <!-- ============ HOME ============ -->
   <div class="screen home" id="home">
@@ -33,11 +31,13 @@
       <div class="seg" id="eventTabs" role="group" aria-label="Choose event"></div>
 
       <div class="actions">
-        <label for="pickInput" class="btn btn-dark" data-upload>
+        <label class="btn btn-dark" data-upload>
+          <input type="file" accept="image/*" multiple id="pickInput" class="file-input" aria-label="Upload photos from your phone">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
           Upload photos
         </label>
-        <label for="shootInput" class="btn btn-dark" data-upload>
+        <label class="btn btn-dark" data-upload>
+          <input type="file" accept="image/*" capture="environment" id="shootInput" class="file-input" aria-label="Take a photo">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5L9 4Z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
           Take a photo
         </label>
@@ -73,7 +73,8 @@
     </header>
     <main class="album-body" id="galleryBody"></main>
 
-    <label for="pickInput" class="fab" data-upload>
+    <label class="fab" data-upload>
+      <input type="file" accept="image/*" multiple id="pickInput2" class="file-input" aria-label="Add photos from your phone">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       Add photos
     </label>
@@ -131,6 +132,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261220d"></script>
+  <script type="module" src="app.js?v=20261220e"></script>
 </body>
 </html>
