@@ -277,7 +277,8 @@ function renderCamera() {
   const open = isOpen(e);
   $('#coverDate').textContent = `${e.name}, ${fmtLong(e.opens)}`;
   document.querySelectorAll('[data-upload]').forEach(b => b.classList.toggle('is-closed', !open));
-  $('#shootInput').disabled = $('#pickInput').disabled = $('#pickInput2').disabled = !open;
+  $('#shootInput').disabled = $('#pickInput').disabled = !open;
+  renderFab();
 
   const status = $('#cameraStatus');
   status.replaceChildren();
@@ -308,6 +309,7 @@ function showTab(tab, push = true) {
   state.tab = tab;
   if (push) { try { history.replaceState(null, '', `#album-${tab}`); } catch { /* sandboxed */ } }
   renderAlbumTabs();
+  renderFab();
   if (tab === 'mine') renderMine(); else loadGallery(true);
 }
 
@@ -425,11 +427,21 @@ const queue = [];
 let active = 0;
 let batch = [];
 
-function handleFiles(fileList) {
+// In the album, "Add photos" adds to the event tab being viewed.
+const fabEvent = () => ev(state.tab) || ev(state.eventId);
+
+function renderFab() {
+  const e = fabEvent(); if (!e) return;
+  $('#fabLabel').textContent = `Add to ${e.name}`;
+  $('.fab').classList.toggle('is-closed', !isOpen(e));
+  $('#pickInput2').disabled = !isOpen(e);
+}
+
+function handleFiles(fileList, target) {
   const files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
   if (!files.length) return;
-  if (!state.name) { state.pendingFiles = files; openNameDialog(); return; }
-  const e = ev(state.eventId);
+  if (!state.name) { state.pendingFiles = files; state.pendingTarget = target; openNameDialog(); return; }
+  const e = target || ev(state.eventId);
   if (!isOpen(e)) { toast(`Uploads for the ${e.name} open on ${fmtDay(e.opens)}.`); return; }
   if (files.length > MAX_PER_BATCH) toast(`Uploading the first ${MAX_PER_BATCH}. Add the rest after.`);
   if (onAlbum()) location.hash = '#'; // show progress on the home screen
@@ -519,7 +531,7 @@ $('#nameForm').addEventListener('submit', e => {
   if (!v) { e.preventDefault(); return; }
   state.name = v; store.set('dc_name', v);
   renderCamera();
-  if (state.pendingFiles) { const f = state.pendingFiles; state.pendingFiles = null; setTimeout(() => handleFiles(f), 0); }
+  if (state.pendingFiles) { const f = state.pendingFiles, t = state.pendingTarget; state.pendingFiles = null; state.pendingTarget = null; setTimeout(() => handleFiles(f, t), 0); }
 });
 $('#nameDialog').addEventListener('cancel', () => { state.pendingFiles = null; });
 $('#changeName').addEventListener('click', openNameDialog);
@@ -596,12 +608,12 @@ $('#confirmDialog').addEventListener('close', async () => {
    Boot
    ===================================================================== */
 document.querySelectorAll('[data-upload]').forEach(b => b.addEventListener('click', () => {
-  const e = ev(state.eventId);
+  const e = b.classList.contains('fab') ? fabEvent() : ev(state.eventId);
   if (e && !isOpen(e)) toast(`Uploads for the ${e.name} open on ${fmtDay(e.opens)}.`);
 }));
 $('#shootInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 $('#pickInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
-$('#pickInput2').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+$('#pickInput2').addEventListener('change', e => { handleFiles(e.target.files, fabEvent()); e.target.value = ''; });
 
 async function boot() {
   $('#demoNote').hidden = !DEMO;
